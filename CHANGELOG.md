@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.3.0] - 2026-12-13
+
+### 🚀 It has a dashboard, not only a CLI
+
+`node bin/serve.mjs` → http://127.0.0.1:8790. Paste or **drop a file**, pick a target, `Flip`, `Copy` or `Download`.
+
+- live detection: as you type it says what the source is (`detected: revenge`)
+- four targets: CSS variables, flat palette, Revenge manifest, ComfyUI palette
+- lossy conversions say so under the result instead of quietly dropping colours
+- **tooltips on every control** — source, result, target selector, Flip/Copy/Download/Clear, the detection label
+- one file, no build step, no dependencies
+
+Verified: `comfy → css` on a Dracula palette, page serves 10 tooltips.
+
 ## [0.2.0] - 2026-12-13
 
 ### 🚀 Revenge, in both directions

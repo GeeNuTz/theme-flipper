@@ -1,15 +1,17 @@
 {
   "name": "theme-flipper",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "description": "Convert theme formats both ways: ComfyUI, Revenge spec-2, Discord/Spicetify CSS, flat JSON",
   "bin": {
-    "theme-flip": "bin/flip.mjs"
+    "theme-flip": "bin/flip.mjs",
+    "theme-flipper": "bin/serve.mjs"
   },
   "scripts": {
     "test": "node test/roundtrip.mjs",
-    "check": "node --check src/formats.mjs && node --check bin/flip.mjs"
+    "check": "node --check src/formats.mjs && node --check bin/flip.mjs",
+    "serve": "node bin/serve.mjs"
   },
   "engines": {
     "node": ">=20"

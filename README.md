@@ -10,6 +10,14 @@ anything the converter cannot map is reported as a note.
 | `revenge` | Revenge (spec 2) manifest: `semanticColors` → Discord semantic names |
 | `flat` | plain palette JSON: `{ name, accent, background }` |
 
+## Dashboard
+
+```sh
+node bin/serve.mjs        # http://127.0.0.1:8790
+```
+
+Paste or drop a theme, pick a target, copy the result. Same conversions as the CLI.
+
 ## Usage
 
 ```sh
