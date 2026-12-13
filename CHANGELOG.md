@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.0.0] - 2026-12-13
+
+### 🚀 The flipper, version one: every colour and a real preview
+
+`src/formats.mjs` is now the same module the bot ships as `bot/lib/theme-flip.mjs`:
+
+- reads **every** colour token in a theme (not just four), keeps unknown CSS variables instead of dropping them
+- Discord **dark and light** blocks treated separately
+- `analyze()` returns the palette with names, contrast and saturation; `convert()` takes `css`, `revenge`, `comfy`, `flat`
+- swatches and a live preview in the dashboard
+- 8 tests from the shared suite replace the older 0.5-era round-trip test, which asserted a token name
+  (`--main-color`) that the 1.0 module no longer emits by design
+
 ## [0.7.1] - 2026-12-13
 
 ### 🚀 The app has a build pipeline
