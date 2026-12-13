@@ -39,6 +39,19 @@ const server = http.createServer(async (req, res) => {
     } catch (e) { return json(res, 400, { error: String(e.message || e) }); }
   }
 
+  if (url.pathname === '/api/fetch' && req.method === 'POST') {
+    const b = await body(req);
+    const target = String(b.url || '').trim();
+    if (!/^https?:\/\//i.test(target)) return json(res, 400, { error: 'url must start with http:// or https://' });
+    try {
+      const r = await fetch(target, { headers: { 'user-agent': 'theme-flipper/1.0' }, redirect: 'follow', signal: AbortSignal.timeout(20000) });
+      if (!r.ok) return json(res, 400, { error: `that link answered ${r.status}` });
+      const text = await r.text();
+      if (text.length > 3 * 1024 * 1024) return json(res, 400, { error: 'file is too large (3 MB limit)' });
+      return json(res, 200, { text, name: target.split('/').pop().split('?')[0] });
+    } catch (e) { return json(res, 400, { error: String(e.message || e) }); }
+  }
+
   if (url.pathname === '/api/detect' && req.method === 'POST') {
     const b = await body(req);
     try { return json(res, 200, { format: detect(String(b.text || ''), String(b.filename || '')) }); }
@@ -83,6 +96,10 @@ select{background:#0d1421;color:var(--text);border:1px solid var(--line);border-
       </div>
     </div>
     <div class="row">
+      <div class="row" style="margin-top:10px">
+        <input id="url" placeholder="https://…/Aetheris.theme.css or …/Aetheris-Revenge.json" style="flex:1" title="paste a link to a theme file and load it">
+        <button class="ghost" onclick="loadUrl()" title="download that link into the source box">Load from URL</button>
+      </div>
       <select id="target" title="the file you want out: CSS, or JSON (Revenge, for mobile)">
         <option value="css">→ CSS</option>
         <option value="revenge">→ JSON</option>
@@ -90,7 +107,8 @@ select{background:#0d1421;color:var(--text);border:1px solid var(--line);border-
       <button onclick="flip()" title="convert the source into the selected format">Flip</button>
       <button class="ghost" onclick="pickFile()" title="open a .css or .json theme from disk">Open file…</button>
       <button class="ghost" onclick="copyOut()" title="copy the result to the clipboard">Copy</button>
-      <button class="ghost" onclick="downloadOut()" title="save the result with the right extension">Export</button>
+      <button class="ghost" onclick="downloadOut()" title="save the converted file">Save result</button>
+      <button class="ghost" onclick="downloadSrc()" title="save the file you loaded, unchanged">Save source</button>
       <button class="ghost" onclick="clearAll()" title="empty both boxes and forget the saved draft">Clear</button>
       <input type="file" id="file" accept=".css,.json,text/css,application/json" style="display:none" onchange="loadFile(this)">
       <span class="muted" id="msg"></span>
@@ -145,6 +163,26 @@ async function loadFile(input) {
   $('src').value = await f.text();
   $('src').dispatchEvent(new Event('input'));
   setMsg(f.name + ' — ' + f.size + ' bytes');
+}
+
+async function loadUrl() {
+  const u = ($('url') || {}).value || '';
+  if (!u.trim()) return setMsg('paste a link first', true);
+  setMsg('fetching…');
+  try {
+    const j = await post('/api/fetch', { url: u.trim() });
+    $('src').value = j.text;
+    $('src').dispatchEvent(new Event('input'));
+    setMsg(j.name + ' loaded');
+  } catch (e) { setMsg(e.message, true); }
+}
+
+function downloadSrc() {
+  const v = $('src').value; if (!v) return setMsg('nothing loaded', true);
+  const looksJson = /^\s*[{[]/.test(v);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([v], { type: 'text/plain' }));
+  a.download = looksJson ? 'source.json' : 'source.css'; a.click(); URL.revokeObjectURL(a.href);
 }
 
 function clearAll() {

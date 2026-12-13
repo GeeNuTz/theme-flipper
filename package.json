@@ -1,6 +1,6 @@
 {
   "name": "theme-flipper",
-  "version": "0.5.2",
+  "version": "0.6.0",
   "private": true,
   "type": "module",
   "description": "Convert Discord/Spicetify CSS themes and Revenge manifests, both ways",

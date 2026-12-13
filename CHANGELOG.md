@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.6.0] - 2026-12-13
+
+### 🚀 Load from a link, save either side
+
+- **Load from URL** — paste a theme link (raw GitHub, a site, anything that serves the file) and it lands in the source
+  box; `POST /api/fetch` does the download, 3 MB ceiling, real HTTP errors reported
+- **Open file…** stays for local files
+- **Save result** (converted) and **Save source** (the file you loaded, unchanged), each with the right extension
+- Toolbar now reads: `Load from URL · Open file… · Flip · Copy · Save result · Save source · Clear`
+
+Verified: the Aetheris raw link loads **23 952 bytes** and the toolbar exposes all six actions.
+
 ## [0.5.2] - 2026-12-13
 
 ### 🐛 The half-removal is finished
