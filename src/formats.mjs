@@ -34,6 +34,7 @@ export function detect(text, filename = '') {
   try {
     const j = JSON.parse(t);
     if (j && j.colors && j.colors.comfy_base) return 'comfy';
+    if (j && (j.semanticColors || (j.spec === 2 && j.rawColors))) return 'revenge';
     if (j && (j.accent || j.background || j.palette)) return 'flat';
     return 'flat';
   } catch {
@@ -107,11 +108,78 @@ export function flatToJson(flat) {
   };
 }
 
+// Revenge themes are a spec-2 JSON manifest: semanticColors maps Discord semantic names to a
+// single-element colour array. Only a few of those names have a counterpart in a flat palette,
+// so the rest travel with the theme when the source was Revenge.
+const REV_BG = 'BACKGROUND_PRIMARY';
+const REV_ACCENT = 'BACKGROUND_ACCENT';
+const REV_LINK = 'TEXT_LINK';
+const REV_TEXT = 'TEXT_NORMAL';
+
+const first = (arr) => (Array.isArray(arr) ? arr[0] : arr);
+
+export function revengeToFlat(json) {
+  const sc = json.semanticColors || {};
+  return {
+    format: 'flat',
+    name: String(json.name || 'theme'),
+    description: String(json.description || ''),
+    accent: toHex(first(sc[REV_ACCENT])) || toHex(first(sc[REV_LINK])) || '#7289da',
+    background: toHex(first(sc[REV_BG])) || '#0d0e12',
+    text: toHex(first(sc[REV_TEXT])) || null,
+    semanticColors: sc,
+    notes: [],
+  };
+}
+
+export function flatToRevenge(flat) {
+  const sc = { ...(flat.semanticColors || {}) };
+  const set = (k, v) => { if (v) sc[k] = [v]; };
+  set(REV_BG, flat.background);
+  set(REV_ACCENT, flat.accent);
+  set(REV_LINK, flat.accent);
+  set(REV_TEXT, flat.text);
+  return {
+    spec: 2,
+    name: flat.name || 'theme',
+    description: flat.description || '',
+    authors: [{ name: 'theme-flipper' }],
+    semanticColors: sc,
+    rawColors: {},
+  };
+}
+
+// ComfyUI has no single accent: node slots are per data type, so they are seeded from the accent
+// and the result says so. This is the lossiest direction and it is labelled as such.
+export function flatToComfy(flat) {
+  const bg = flat.background || '#0d0e12';
+  const fg = flat.text || '#f0f0f0';
+  const ac = flat.accent || '#7289da';
+  return {
+    version: 102,
+    id: String(flat.name || 'theme').toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+    name: flat.name || 'theme',
+    description: flat.description || '',
+    colors: {
+      comfy_base: {
+        'bg-color': bg,
+        'fg-color': fg,
+        'comfy-menu-bg': bg,
+        'comfy-input-bg': bg,
+        'comfy-menu-hover-bg': ac,
+      },
+      node_slot: { IMAGE: ac, MODEL: ac, VAE: ac, CLIP: ac },
+      litegraph_base: { NODE_SELECTED_TITLE_COLOR: ac },
+    },
+  };
+}
+
 // One entry point: convert `text` from whatever it is into `target`.
 export function convert(text, { filename = '', target = 'css', name = 'theme' } = {}) {
   const from = detect(text, filename);
   let flat;
   if (from === 'comfy') flat = comfyToFlat(JSON.parse(text));
+  else if (from === 'revenge') flat = revengeToFlat(JSON.parse(text));
   else if (from === 'css') flat = cssToFlat(text, name);
   else {
     const j = JSON.parse(text);
@@ -119,5 +187,10 @@ export function convert(text, { filename = '', target = 'css', name = 'theme' } 
   }
   if (target === 'flat') return { from, target, value: flatToJson(flat), notes: flat.notes };
   if (target === 'css') return { from, target, value: flatToCss(flat), notes: flat.notes };
-  throw new Error(`unknown target format: ${target} (use css or flat)`);
+  if (target === 'revenge') return { from, target, value: flatToRevenge(flat), notes: flat.notes };
+  if (target === 'comfy') {
+    const notes = [...(flat.notes || []), 'ComfyUI node slots seeded from the accent — it has no single accent colour'];
+    return { from, target, value: flatToComfy(flat), notes };
+  }
+  throw new Error(`unknown target format: ${target} (use css, flat, revenge or comfy)`);
 }
