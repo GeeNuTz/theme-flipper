@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.1] - 2026-12-13
+
+### 🚀 The app has a build pipeline
+
+`.github/workflows/desktop.yml` builds AppImage / .exe / .dmg on every `v*` tag, one runner per OS — the same layout
+SiteSentry uses, so the two products stay symmetrical.
+
 ## [0.7.0] - 2026-12-13
 
 ### 🚀 It is an app, like SiteSentry
