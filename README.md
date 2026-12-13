@@ -3,12 +3,10 @@
 Converts between the three shapes themes actually come in. No guessing, no invented colours —
 anything the converter cannot map is reported as a note.
 
-| format | where it comes from |
+| format | what it is |
 |---|---|
-| `css`  | Discord / Spicetify themes: `--accent: #fff;` variables |
-| `comfy`| ComfyUI palette JSON: `colors.comfy_base` + `colors.node_slot` |
-| `revenge` | Revenge (spec 2) manifest: `semanticColors` → Discord semantic names |
-| `flat` | plain palette JSON: `{ name, accent, background }` |
+| `css` | Discord / Spicetify theme: `--accent: #fff;` variables in a `.theme.css` |
+| `revenge` | Revenge (spec 2) manifest: `semanticColors` mapped to Discord semantic names |
 
 ## Dashboard
 

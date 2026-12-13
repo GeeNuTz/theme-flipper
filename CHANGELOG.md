@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.5.0] - 2026-12-13
+
+### 🧹 Two formats, stated honestly
+
+- **ComfyUI removed.** It is a different ecosystem (the Stable Diffusion UI); listing it implied we support themes for
+  it. Detection and targets no longer mention it.
+- **"flat" was an internal representation, not a format people use.** It is gone from the UI, the README and the
+  target list; the two real formats are CSS (Discord/Spicetify) and Revenge (spec 2).
+- The README table now says exactly that, and the CLI refuses other targets with a clear message.
+
 ## [0.4.0] - 2026-12-13
 
 ### 🚀 It behaves like an editor, not a demo

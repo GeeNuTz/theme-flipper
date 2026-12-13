@@ -27,7 +27,7 @@ const server = http.createServer(async (req, res) => {
     const text = String(b.text || '');
     if (!text.trim()) return json(res, 400, { error: 'paste a theme first' });
     const target = String(b.target || 'css');
-    if (!['css', 'flat', 'revenge', 'comfy'].includes(target)) return json(res, 400, { error: 'unknown target' });
+    if (!['css', 'revenge'].includes(target)) return json(res, 400, { error: 'target must be css or revenge' });
     try {
       const out = convert(text, { filename: String(b.filename || ''), target, name: String(b.name || 'theme') });
       return json(res, 200, {
@@ -66,7 +66,7 @@ select{background:#0d1421;color:var(--text);border:1px solid var(--line);border-
 .cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:820px){.cols{grid-template-columns:1fr}}
 </style></head><body>
 <header><h1>🎛 Theme flipper</h1>
-  <span class="muted" title="the formats this page understands">css · comfy · revenge · flat</span>
+  <span class="muted" title="the formats this page understands">css · revenge</span>
 
   <span class="muted" id="detected" style="margin-left:auto" title="what the pasted text was recognised as"></span>
 </header>
@@ -74,8 +74,8 @@ select{background:#0d1421;color:var(--text);border:1px solid var(--line);border-
   <div class="card">
     <div class="cols">
       <div>
-        <label class="muted" title="paste a .theme.css, a ComfyUI palette JSON or a Revenge manifest">Source</label>
-        <textarea id="src" title="paste here, or drop a file onto this box" placeholder="paste CSS / ComfyUI palette JSON / Revenge manifest, or drop a file here"></textarea>
+        <label class="muted" title="paste a .theme.css or a Revenge manifest">Source</label>
+        <textarea id="src" title="paste here, or drop a file onto this box" placeholder="paste CSS or a Revenge manifest, or drop a file here"></textarea>
       </div>
       <div>
         <label class="muted" title="the format you want out">Result</label>
@@ -83,11 +83,9 @@ select{background:#0d1421;color:var(--text);border:1px solid var(--line);border-
       </div>
     </div>
     <div class="row">
-      <select id="target" title="target format: css variables, flat palette, Revenge spec-2 manifest, or ComfyUI palette">
-        <option value="css">→ CSS variables</option>
-        <option value="flat">→ flat palette JSON</option>
-        <option value="revenge">→ Revenge manifest</option>
-        <option value="comfy">→ ComfyUI palette</option>
+      <select id="target" title="the format you want out: CSS variables or a Revenge manifest">
+        <option value="css">→ CSS variables (Discord / Spicetify)</option>
+        <option value="revenge">→ Revenge manifest (mobile)</option>
       </select>
       <button onclick="flip()" title="convert the source into the selected format">Flip</button>
       <button class="ghost" onclick="pickFile()" title="open a .css or .json theme from disk">Open file…</button>
@@ -100,8 +98,8 @@ select{background:#0d1421;color:var(--text);border:1px solid var(--line);border-
     <div id="notes"></div>
   </div>
   <div class="card muted">
-    The accent of a ComfyUI palette is its most saturated node-slot colour; CSS has no node slots, so that mapping is
-    lossy by design and reports itself. A Revenge source keeps every semantic colour it had.
+    Two formats, both ways: a Discord/Spicetify <code>.theme.css</code> and a Revenge spec-2 manifest. A Revenge source
+    keeps every semantic colour it has; a CSS source can only offer the variables it defines.
   </div>
 </main>
 <script>
