@@ -14,7 +14,13 @@ const toIdx = args.indexOf('--to');
 const outIdx = args.indexOf('--out');
 const text = readFileSync(file, 'utf8');
 const ext = basename(file).split('.').pop().toLowerCase();
-const target = toIdx > -1 ? args[toIdx + 1] : (ext === 'css' ? 'flat' : 'css');
+// User-facing targets: css or json (json = Revenge manifest).
+let target = toIdx > -1 ? args[toIdx + 1] : (ext === 'css' ? 'json' : 'css');
+if (target === 'json') target = 'revenge';
+if (!['css', 'revenge'].includes(target)) {
+  console.error('target must be css or json');
+  process.exit(2);
+}
 
 const res = convert(text, { filename: file, target, name: basename(file).replace(/\.[^.]+$/, '') });
 const value = typeof res.value === 'string' ? res.value : JSON.stringify(res.value, null, 2) + '\n';

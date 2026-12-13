@@ -19,31 +19,25 @@ Paste or drop a theme, pick a target, copy the result. Same conversions as the C
 ## Usage
 
 ```sh
-node bin/flip.mjs dracula.json                    # comfy   → CSS
-node bin/flip.mjs my.theme.css                    # CSS     → flat JSON
-node bin/flip.mjs Aetheris-Revenge.json            # revenge → CSS
-node bin/flip.mjs x.json --to revenge --out a.json # flat    → Revenge manifest
-node bin/flip.mjs x.json --to comfy --out c.json   # flat    → ComfyUI palette
+node bin/flip.mjs Aetheris.theme.css               # CSS  → JSON
+node bin/flip.mjs Aetheris-Revenge.json            # JSON → CSS
+node bin/flip.mjs theme.css  --out theme.json      # same, written to a file
+node bin/flip.mjs theme.json --out theme.css
 ```
 
-## What is lossless
+## What survives a round trip
 
-- `css → flat → css` for accent, background and text colour.
-- `comfy → flat` keeps the palette's identity: background is `bg-color`, accent is the **most
-  saturated node-slot colour** (`comfy_base` is all dark greys, so it is not an accent).
+- **CSS → JSON → CSS** keeps accent, background and text colour.
+- **JSON → CSS → JSON** keeps every semantic colour the manifest had; the four a CSS file can express
+  (`BACKGROUND_PRIMARY`, `BACKGROUND_ACCENT`, `TEXT_LINK`, `TEXT_NORMAL`) round-trip exactly.
 
-## What is lossy, on purpose
+## What cannot
 
-- `comfy → css` drops node slots: CSS has no concept of them.
-- `flat/comfy → revenge` fills only the semantic names a flat palette knows (`BACKGROUND_PRIMARY`,
-  `BACKGROUND_ACCENT`, `TEXT_LINK`, `TEXT_NORMAL`); a Revenge source keeps all of its own names.
-- `→ comfy` seeds node slots from the accent, because ComfyUI has no single accent colour. The CLI prints a
-  note when that happens.
-- ComfyUI theme ↔ Discord theme is *not* a true conversion — different colour models. The flipper
-  maps what maps and says nothing about the rest.
+- A CSS theme only defines the variables it uses; anything else is simply absent, not guessed.
+- Revenge's other semantic names have no CSS counterpart and are kept in the JSON, not in the CSS.
 
 ## Test
 
 ```sh
-node test/roundtrip.mjs   # 12 assertions, includes a real ComfyUI palette
+node test/roundtrip.mjs
 ```

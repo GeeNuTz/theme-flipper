@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.5.2] - 2026-12-13
+
+### 🐛 The half-removal is finished
+
+The UI said CSS and JSON, but the README examples still advertised `comfy` and `flat`, and the CLI accepted them.
+Now:
+
+- CLI targets are **css** and **json** (`json` = Revenge manifest); anything else exits with `target must be css or json`
+- README examples show only CSS ⇄ JSON, with an honest "what survives / what cannot" section
+- generated CSS no longer emits a `--comfy-base` variable
+
+Verified: `theme.css → JSON`, `JSON → CSS`, `--to comfy` rejected.
+
 ## [0.5.1] - 2026-12-13
 
 ### 📝 The menu says the file type
