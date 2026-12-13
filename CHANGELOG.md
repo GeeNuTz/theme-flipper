@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.7.0] - 2026-12-13
+
+### 🚀 It is an app, like SiteSentry
+
+`desktop/` wraps the same dashboard (`bin/serve.mjs`) in an Electron window, with `electron-builder` targets:
+AppImage (Linux), NSIS + portable .exe (Windows), dmg (macOS).
+
+```sh
+cd desktop && npm install && npm run dist
+```
+
+Two separate products, same pattern, separate versions: SiteSentry 1.5.0 · Theme flipper 0.7.0.
+
 ## [0.6.0] - 2026-12-13
 
 ### 🚀 Load from a link, save either side
