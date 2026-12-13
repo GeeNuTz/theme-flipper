@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.4.0] - 2026-12-13
+
+### 🚀 It behaves like an editor, not a demo
+
+- **Open file…** — a real file picker (`accept=".css,.json"`), not only drag-and-drop
+- **Export** with the right extension (`theme.css`, `theme.json`, `theme.revenge.json`, `theme.comfy.json`)
+- **The draft survives a reload** (`localStorage`): source and target come back, `Clear` forgets them
+- Copy still one click; the lossy-conversion notes still appear under the result
+- Header says what it is and what it detects; every control keeps its tooltip
+
 ## [0.3.0] - 2026-12-13
 
 ### 🚀 It has a dashboard, not only a CLI

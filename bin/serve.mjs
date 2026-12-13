@@ -66,7 +66,8 @@ select{background:#0d1421;color:var(--text);border:1px solid var(--line);border-
 .cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:820px){.cols{grid-template-columns:1fr}}
 </style></head><body>
 <header><h1>🎛 Theme flipper</h1>
-  <span class="muted">css · comfy · revenge · flat — both directions</span>
+  <span class="muted" title="the formats this page understands">css · comfy · revenge · flat</span>
+
   <span class="muted" id="detected" style="margin-left:auto" title="what the pasted text was recognised as"></span>
 </header>
 <main>
@@ -89,9 +90,11 @@ select{background:#0d1421;color:var(--text);border:1px solid var(--line);border-
         <option value="comfy">→ ComfyUI palette</option>
       </select>
       <button onclick="flip()" title="convert the source into the selected format">Flip</button>
+      <button class="ghost" onclick="pickFile()" title="open a .css or .json theme from disk">Open file…</button>
       <button class="ghost" onclick="copyOut()" title="copy the result to the clipboard">Copy</button>
-      <button class="ghost" onclick="downloadOut()" title="save the result as a file">Download</button>
-      <button class="ghost" onclick="clearAll()" title="empty both boxes">Clear</button>
+      <button class="ghost" onclick="downloadOut()" title="save the result with the right extension">Export</button>
+      <button class="ghost" onclick="clearAll()" title="empty both boxes and forget the saved draft">Clear</button>
+      <input type="file" id="file" accept=".css,.json,text/css,application/json" style="display:none" onchange="loadFile(this)">
       <span class="muted" id="msg"></span>
     </div>
     <div id="notes"></div>
@@ -130,20 +133,52 @@ function copyOut() {
 function downloadOut() {
   const v = $('out').value; if (!v) return setMsg('nothing to save', true);
   const t = $('target').value;
-  const ext = t === 'css' ? 'css' : 'json';
+  const ext = t === 'css' ? 'css' : t === 'revenge' ? 'revenge.json' : t === 'comfy' ? 'comfy.json' : 'json';
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([v], { type: 'text/plain' }));
   a.download = 'theme.' + ext; a.click(); URL.revokeObjectURL(a.href);
 }
 
-function clearAll() { $('src').value = ''; $('out').value = ''; $('notes').innerHTML = ''; setMsg(''); }
+function pickFile() { $('file').click(); }
+
+async function loadFile(input) {
+  const f = input.files && input.files[0];
+  if (!f) return;
+  $('src').value = await f.text();
+  $('src').dispatchEvent(new Event('input'));
+  setMsg(f.name + ' — ' + f.size + ' bytes');
+}
+
+function clearAll() {
+  $('src').value = ''; $('out').value = ''; $('notes').innerHTML = ''; setMsg('');
+  try { localStorage.removeItem('tf_draft'); localStorage.removeItem('tf_target'); } catch {}
+}
+
+// A converter you close and reopen should still hold your work.
+function saveDraft() {
+  try {
+    localStorage.setItem('tf_draft', $('src').value);
+    localStorage.setItem('tf_target', $('target').value);
+  } catch {}
+}
+
+(function restore() {
+  try {
+    const d = localStorage.getItem('tf_draft');
+    const t = localStorage.getItem('tf_target');
+    if (d) $('src').value = d;
+    if (t) $('target').value = t;
+  } catch {}
+})();
 
 $('src').addEventListener('input', async () => {
+  saveDraft();
   const text = $('src').value;
   if (!text.trim()) return ($('detected').textContent = '');
   try { const j = await post('/api/detect', { text }); $('detected').textContent = 'detected: ' + j.format; } catch {}
 });
 
+$('target').addEventListener('change', saveDraft);
 $('src').addEventListener('dragover', (e) => e.preventDefault());
 $('src').addEventListener('drop', async (e) => {
   e.preventDefault();
