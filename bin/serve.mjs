@@ -66,7 +66,7 @@ select{background:#0d1421;color:var(--text);border:1px solid var(--line);border-
 .cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:820px){.cols{grid-template-columns:1fr}}
 </style></head><body>
 <header><h1>🎛 Theme flipper</h1>
-  <span class="muted" title="the formats this page understands">css · revenge</span>
+  <span class="muted" title="the formats this page understands">CSS · JSON</span>
 
   <span class="muted" id="detected" style="margin-left:auto" title="what the pasted text was recognised as"></span>
 </header>
@@ -83,9 +83,9 @@ select{background:#0d1421;color:var(--text);border:1px solid var(--line);border-
       </div>
     </div>
     <div class="row">
-      <select id="target" title="the format you want out: CSS variables or a Revenge manifest">
-        <option value="css">→ CSS variables (Discord / Spicetify)</option>
-        <option value="revenge">→ Revenge manifest (mobile)</option>
+      <select id="target" title="the file you want out: CSS, or JSON (Revenge, for mobile)">
+        <option value="css">→ CSS</option>
+        <option value="revenge">→ JSON</option>
       </select>
       <button onclick="flip()" title="convert the source into the selected format">Flip</button>
       <button class="ghost" onclick="pickFile()" title="open a .css or .json theme from disk">Open file…</button>

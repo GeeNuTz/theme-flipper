@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.1] - 2026-12-13
+
+### 📝 The menu says the file type
+
+Targets read **CSS** and **JSON** instead of "CSS variables" / "Revenge manifest". Same two formats — the names are
+what you actually get as a file; the README explains that the JSON is the Revenge manifest used on mobile.
+
 ## [0.5.0] - 2026-12-13
 
 ### 🧹 Two formats, stated honestly

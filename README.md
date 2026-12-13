@@ -5,8 +5,8 @@ anything the converter cannot map is reported as a note.
 
 | format | what it is |
 |---|---|
-| `css` | Discord / Spicetify theme: `--accent: #fff;` variables in a `.theme.css` |
-| `revenge` | Revenge (spec 2) manifest: `semanticColors` mapped to Discord semantic names |
+| **CSS** | a Discord / Spicetify theme: `--accent: #fff;` variables in a `.theme.css` |
+| **JSON** | a Revenge (spec 2) manifest: `semanticColors` mapped to Discord semantic names, installed on mobile |
 
 ## Dashboard
 
