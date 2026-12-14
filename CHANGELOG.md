@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.1.1] - 2026-12-14
+
+### 💾 A save bar you can't miss
+
+- **A save bar right under the options**, sticky while you scroll the colours:
+  - **⬇ Save file**, which shows the exact file name it will save (`Name.theme.css`, `Name-Revenge.json`,
+    `Name-ComfyUI.json`)
+  - **Copy** and **Save to library**
+  - **Save original**, which saves the file you loaded, unchanged
+  - Before, the export button sat at the very bottom, under the colour table.
+- **Preview and colours side by side** on wide screens, with a taller colour table, a hover highlight and the
+  contrast line under the preview. On phones they stack.
+- A toast confirms the saved file name.
+- The same layout ships in Madame Haze 1.38.5. The converter and downloader are unchanged and still
+  byte-identical to the bot's.
+
 ## [1.1.0] - 2026-12-14
 
 ### 🚀 A standalone app: the bot's flipper, a library, settings, updates, and an optional Telegram bot

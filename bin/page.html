@@ -102,29 +102,46 @@
     <ul id="fl-notes" class="muted" style="margin:6px 0 0 18px;padding:0;font-size:12px"></ul>
 
     <div id="fl-result" style="display:none;margin-top:12px">
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-        <b>Preview</b>
-        <button class="mini" id="fl-v-dark" onclick="flipVariant('dark')">dark</button>
-        <button class="mini" id="fl-v-light" onclick="flipVariant('light')">light</button>
-        <span class="muted" id="fl-contrast" style="font-size:12px"></span>
+        <style>
+          .fl-bar{position:sticky;top:64px;z-index:3;display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 12px;margin:0 -2px 12px;
+            border:1px solid color-mix(in srgb,var(--brand) 45%,var(--line));border-radius:10px;background:color-mix(in srgb,var(--brand) 12%,var(--panel,#141a26));backdrop-filter:blur(8px)}
+          .fl-bar .fl-save{font-size:14px;padding:10px 16px}
+          .fl-bar .fl-file{font:12px ui-monospace,monospace;color:var(--muted)}
+          .fl-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+          @media (min-width:1100px){.fl-grid{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}}
+          .fl-h{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+          #fl-tokens tr:hover{background:rgba(255,255,255,.04)}
+          @media (max-width:760px){.fl-bar{top:0}}
+        </style>
+        <div class="fl-bar">
+          <button class="primary fl-save" onclick="flipDownload()" title="save the converted theme as a file on this device">⬇ Save file</button>
+          <span class="fl-file" id="fl-filename">—</span>
+          <button class="ghost" onclick="flipCopy()" title="copy the converted text">Copy</button>
+          <button class="ghost" onclick="saveFlipped()" title="keep it in the Library">Save to library</button>
+          <button class="ghost" onclick="flipDownloadSource()" title="save the file you loaded, unchanged">Save original</button>
+          <button class="mini" style="margin-left:auto" onclick="$('fl-out').style.display = $('fl-out').style.display === 'none' ? 'block' : 'none'">code</button>
+        </div>
+        <pre id="fl-out" style="display:none;margin:0 0 12px;max-height:300px;overflow:auto;background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:8px;padding:10px;font-size:11px"></pre>
+        <div class="fl-grid">
+          <div>
+            <div class="fl-h">
+              <b>Preview</b>
+              <button class="mini" id="fl-v-dark" onclick="flipVariant('dark')">dark</button>
+              <button class="mini" id="fl-v-light" onclick="flipVariant('light')">light</button>
+            </div>
+            <div id="fl-preview"></div>
+            <div class="muted" id="fl-contrast" style="font-size:12px;margin-top:6px"></div>
+          </div>
+          <div>
+            <div class="fl-h">
+              <b>Colours</b> <span class="muted" id="fl-count" style="font-size:12px"></span>
+              <button class="mini" style="margin-left:auto" onclick="flipResetEdits()" title="undo every colour you changed">reset edits</button>
+            </div>
+            <input id="fl-filter" placeholder="filter — text, background, brand…" oninput="flipRenderTokens()" style="margin-bottom:6px">
+            <div id="fl-tokens" style="max-height:420px;overflow:auto;border:1px solid var(--line);border-radius:8px"></div>
+          </div>
+        </div>
       </div>
-      <div id="fl-preview" style="margin-top:8px"></div>
-
-      <div style="display:flex;gap:8px;align-items:center;margin-top:14px;flex-wrap:wrap">
-        <b>Colours</b> <span class="muted" id="fl-count" style="font-size:12px"></span>
-        <input id="fl-filter" placeholder="filter — text, background, brand…" oninput="flipRenderTokens()" style="max-width:240px;margin-left:auto">
-        <button class="mini" onclick="flipResetEdits()">reset edits</button>
-      </div>
-      <div id="fl-tokens" style="margin-top:6px;max-height:360px;overflow:auto;border:1px solid var(--line);border-radius:8px"></div>
-
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
-        <button class="primary" onclick="flipDownload()">Export file</button>
-        <button class="ghost" onclick="flipCopy()">Copy</button>
-        <button class="ghost" onclick="saveFlipped()" title="keep it in the Library (and the bot's /themes)">Save to library</button>
-        <button class="mini" onclick="$('fl-out').style.display = $('fl-out').style.display === 'none' ? 'block' : 'none'">show code</button>
-      </div>
-      <pre id="fl-out" style="display:none;margin-top:8px;max-height:300px;overflow:auto;background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:8px;padding:10px;font-size:11px"></pre>
-    </div>
   </div>
 </section>
 
@@ -303,6 +320,7 @@ async function flipTheme(){
     $('tf-ver').textContent = 'engine v' + r.version;
     if (!rep.light && FLIP_VARIANT === 'light') FLIP_VARIANT = 'dark';
     $('fl-v-light').disabled = !rep.light;
+    $('fl-filename').textContent = flipFileName();
     flipRenderPreview();
     flipRenderTokens();
   } catch (e) { $('fl-msg').textContent = e.message; $('fl-result').style.display = 'none'; }
@@ -389,11 +407,21 @@ function flipFileName(){
   const base = ((($('fl-name').value || '').trim()) || FLIPPED.name || 'theme').replace(/[^\w.-]+/g, '-').replace(/^-|-$/g, '') || 'theme';
   return FLIPPED.target === 'css' ? base + '.theme.css' : FLIPPED.target === 'revenge' ? base + '-Revenge.json' : FLIPPED.target === 'comfy' ? base + '-ComfyUI.json' : base + '.json';
 }
+function flipDownloadSource(){
+  const text = $('fl-src').value;
+  if (!text.trim()) return toast('nothing loaded', 'bad');
+  const name = $('fl-src').dataset.filename || (/^\s*[{[]/.test(text) ? 'theme.json' : 'theme.theme.css');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: /\.json$/i.test(name) ? 'application/json' : 'text/css' }));
+  a.download = name.split('/').pop(); document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
 function flipDownload(){
   if (!FLIPPED) return toast('convert something first', 'bad');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([FLIPPED.value], { type: FLIPPED.target === 'css' ? 'text/css' : 'application/json' }));
   a.download = flipFileName(); document.body.appendChild(a); a.click();
+  toast('saved ' + flipFileName());
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
 async function saveFlipped(){

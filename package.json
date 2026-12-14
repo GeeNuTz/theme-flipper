@@ -1,6 +1,6 @@
 {
   "name": "theme-flipper",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "private": true,
   "type": "module",
   "description": "Convert Discord themes between desktop CSS, Revenge JSON, ComfyUI and flat palettes: dashboard, library, CLI, desktop app and an optional Telegram bot",
