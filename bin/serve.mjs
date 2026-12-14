@@ -7,6 +7,7 @@
 // Paste or drop a theme, pick a target format, copy the result. One file, no build step, no deps.
 import http from 'node:http';
 import { convert, detect } from '../src/formats.mjs';
+import { fetchText } from '../src/fetch.mjs';
 
 const PORT = Number(process.env.THEMEFLIP_PORT) || 8790;
 const HOST = process.env.THEMEFLIP_HOST || '127.0.0.1';
@@ -44,10 +45,8 @@ const server = http.createServer(async (req, res) => {
     const target = String(b.url || '').trim();
     if (!/^https?:\/\//i.test(target)) return json(res, 400, { error: 'url must start with http:// or https://' });
     try {
-      const r = await fetch(target, { headers: { 'user-agent': 'theme-flipper/1.0' }, redirect: 'follow', signal: AbortSignal.timeout(20000) });
-      if (!r.ok) return json(res, 400, { error: `that link answered ${r.status}` });
-      const text = await r.text();
-      if (text.length > 3 * 1024 * 1024) return json(res, 400, { error: 'file is too large (3 MB limit)' });
+      // Same guard as the bot: no loopback/LAN addresses, redirects re-checked, 3 MB cap.
+      const text = await fetchText(target, { agent: 'theme-flipper/1.0' });
       return json(res, 200, { text, name: target.split('/').pop().split('?')[0] });
     } catch (e) { return json(res, 400, { error: String(e.message || e) }); }
   }

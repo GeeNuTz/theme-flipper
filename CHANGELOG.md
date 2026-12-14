@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.1.0] - 2026-12-14
+
+### 🚀 Parity with the bot's `/flip`, and a fetcher that refuses the LAN
+
+- `src/formats.mjs` stays byte-identical to the bot's `bot/lib/theme-flip.mjs`
+- **`/api/fetch` now uses `src/fetch.mjs`** (shared with the bot): loopback and private LAN addresses are refused,
+  every redirect is checked again, and the body stops at 3 MB — a pasted link can no longer make the app read its
+  own router or another device on the network
+
 ## [1.0.0] - 2026-12-13
 
 ### 🚀 The flipper, version one: every colour and a real preview
