@@ -1,9 +1,12 @@
 # Credits
 
 | component | origin | licence |
-|---|---|---|
-| CSS variable parsing | own work | — |
-| Revenge spec-2 manifest format | Revenge project (vendetta-era spec 2) | see upstream |
-| ComfyUI palette reading | removed in 0.5.0 | — |
+| :--- | :--- | :--- |
+| Converter (`src/formats.mjs`) | own work, shared with the Madame Haze bot (`bot/lib/theme-flip.mjs`) | — |
+| Discord colour token names | Discord's client (`--background-primary`, `BACKGROUND_PRIMARY`, …) | names only, used for interoperability |
+| Revenge spec-2 manifest format | [Revenge](https://github.com/revenge-mod) (Vendetta-era spec 2) | see upstream |
+| ComfyUI palette format | [ComfyUI](https://github.com/comfyanonymous/ComfyUI) | see upstream |
+| WCAG contrast formula | W3C WCAG 2.x | public specification |
+| Desktop shell | [Electron](https://www.electronjs.org/) and electron-builder | MIT |
 
-No third-party code is vendored. `test/roundtrip.mjs` is own work.
+No third-party code is vendored. The app has no runtime dependencies.

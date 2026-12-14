@@ -3,15 +3,16 @@
   "version": "1.1.0",
   "private": true,
   "type": "module",
-  "description": "Convert Discord/Spicetify CSS themes and Revenge manifests, both ways",
+  "description": "Convert Discord themes between desktop CSS, Revenge JSON, ComfyUI and flat palettes: dashboard, library, CLI, desktop app and an optional Telegram bot",
   "bin": {
     "theme-flip": "bin/flip.mjs",
     "theme-flipper": "bin/serve.mjs"
   },
   "scripts": {
     "test": "node --test test/*.mjs",
-    "check": "node --check src/formats.mjs && node --check bin/flip.mjs",
+    "check": "for f in src/*.mjs bin/*.mjs; do node --check \"$f\" || exit 1; done",
     "serve": "node bin/serve.mjs",
+    "flip": "node bin/flip.mjs",
     "dist": "npm --prefix desktop run dist"
   },
   "engines": {

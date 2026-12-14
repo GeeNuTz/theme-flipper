@@ -1,0 +1,496 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Theme flipper</title>
+<style>
+  :root{--bg:#0b0f19;--panel:#141a26;--panel2:#1a2131;--line:#263048;--text:#e6ebf5;--muted:#8b93b0;--brand:#7289da;--green:#3fb950;--amber:#e0a44a;--red:#f05d5e}
+  *{box-sizing:border-box}
+  html,body{min-height:100%}
+  body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+  header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:12px 18px;background:var(--panel);border-bottom:1px solid var(--line)}
+  header h1{font-size:16px;margin:0}
+  .pill{font-size:11.5px;border:1px solid var(--line);border-radius:99px;padding:2px 9px;color:var(--muted);white-space:nowrap}
+  .pill.on::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--green);margin-right:6px;vertical-align:1px}
+  nav{display:flex;gap:6px;padding:12px 18px 0;max-width:1180px;margin:0 auto;flex-wrap:wrap}
+  nav button{background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:99px;padding:7px 15px;cursor:pointer;font:inherit}
+  nav button.active{background:color-mix(in srgb,var(--brand) 30%,transparent);border-color:var(--brand);color:var(--text)}
+  main{max-width:1180px;margin:0 auto;padding:14px 18px 48px}
+  section{display:none} section.active{display:block}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
+  .muted{color:var(--muted)}
+  label{display:block;font-size:12px;color:var(--muted);margin:0 0 4px}
+  input,textarea,select{width:100%;background:rgba(0,0,0,.25);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:9px 11px;font:inherit}
+  input[type=checkbox],input[type=color]{width:auto}
+  textarea{resize:vertical}
+  .row{display:flex;gap:10px;flex-wrap:wrap}.row>div{flex:1 1 180px}
+  button{font:inherit;cursor:pointer}
+  .primary{background:var(--brand);color:#fff;border:0;border-radius:8px;padding:9px 15px;font-weight:600}
+  .ghost{background:transparent;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+  .mini{background:rgba(255,255,255,.05);color:var(--text);border:1px solid var(--line);border-radius:7px;padding:4px 10px;font-size:12px}
+  .mini.primary{background:var(--brand);border-color:var(--brand)}
+  code{font:12px ui-monospace,monospace;background:rgba(0,0,0,.3);border-radius:4px;padding:1px 5px}
+  details.help{margin:10px 0 0;border:1px solid color-mix(in srgb,var(--brand) 35%,var(--line));border-radius:10px;background:color-mix(in srgb,var(--brand) 7%,transparent)}
+  details.help>summary{cursor:pointer;padding:8px 12px;font-size:12.5px}
+  details.help .hb{padding:4px 14px 12px;font-size:13px}
+  .lib{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+  .tcard{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--panel2)}
+  .tcard .sw{height:46px;display:flex}
+  .tcard .body{padding:10px 12px;font-size:13px}
+  #toast{position:fixed;right:16px;bottom:16px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 14px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:420px}
+  #toast.show{opacity:1} #toast.bad{border-color:var(--red)}
+  .ok{color:var(--green)} .warn{color:var(--amber)} .bad{color:var(--red)}
+  @media (max-width:640px){header{position:static}}
+</style>
+</head>
+<body>
+<header>
+  <h1>🎛 Theme flipper</h1>
+  <span class="pill" id="ver">v—</span>
+  <span class="pill" id="bot-pill" title="the optional Telegram bot">Telegram off</span>
+  <span class="muted" style="margin-left:auto;font-size:12px" id="data-dir"></span>
+</header>
+<nav>
+  <button data-tab="flip" class="active">Flip</button>
+  <button data-tab="library">Library</button>
+  <button data-tab="settings">Settings</button>
+</nav>
+<main>
+
+<!-- ================================================================ FLIP (same card as the Madame Haze dashboard) -->
+<section id="flip" class="active">
+  <div class="card">
+    <b>Flip a theme</b> <span class="muted" id="tf-ver"></span>
+    <p class="muted" style="margin:4px 0 10px">Convert a theme between <b>Discord desktop CSS</b> (Vencord / BetterDiscord),
+    <b>Revenge JSON</b> (Discord mobile), <b>ComfyUI</b> and a flat palette, keeping <b>every</b> Discord colour it defines,
+    dark and light. Preview it, fix any colour, then export.</p>
+    <details class="help"><summary>How it works</summary><div class="hb">
+      <ul>
+        <li>Discord's colour tokens have the same names on both sides (<code>--background-secondary</code> ⇄ <code>BACKGROUND_SECONDARY</code>), so a colour is renamed, never guessed.</li>
+        <li>Any notation is read: <code>#rgb</code> to <code>#rrggbbaa</code>, <code>rgb()</code>, <code>hsl()</code>, named colours, and <code>var(--x)</code> chains. Transparency is kept.</li>
+        <li><b>Fill missing colours</b> derives what a theme leaves out from its own colours and marks it <i>derived</i>. Nothing is ever invented silently.</li>
+        <li>Change any swatch and the file is converted again with your colour.</li>
+      </ul></div></details>
+
+    <div class="row" style="align-items:end;margin-top:12px">
+      <div style="flex:3 1 300px"><label>Load from a link</label>
+        <input id="fl-url" placeholder="https://…/Midnight.theme.css or …-Revenge.json"></div>
+      <div style="flex:0 0 auto"><button class="ghost" onclick="flipLoadUrl()">Load</button></div>
+      <div style="flex:0 0 auto"><button class="ghost" onclick="flipPick()">Open file…</button></div>
+      <input type="file" id="fl-file" accept=".css,.json,text/css,application/json" style="display:none" onchange="flipLoadFile(this)">
+    </div>
+
+    <label style="margin-top:12px">Source <span class="muted">— paste, or drop a file here</span></label>
+    <textarea id="fl-src" placeholder="paste a Discord .theme.css, a Revenge -Revenge.json or a ComfyUI palette" oninput="flipSoon()"
+      style="min-height:150px;font-family:ui-monospace,monospace;font-size:12px"></textarea>
+
+    <div class="row" style="margin-top:10px;align-items:end">
+      <div><label>Convert to</label>
+        <select id="fl-target" onchange="flipTheme()">
+          <option value="css">Discord desktop CSS (Vencord / BetterDiscord)</option>
+          <option value="revenge">Revenge JSON (Discord mobile)</option>
+          <option value="comfy">ComfyUI palette</option>
+          <option value="flat">Flat palette JSON</option>
+        </select></div>
+      <div><label>Theme name</label><input id="fl-name" placeholder="taken from the file" oninput="flipSoon()"></div>
+      <div><label style="display:flex;gap:6px;align-items:center;margin-bottom:10px"><input type="checkbox" id="fl-fill" onchange="flipTheme()">
+        fill missing colours <span class="muted">(derived, marked)</span></label></div>
+    </div>
+
+    <div class="muted" id="fl-msg" style="margin-top:8px"></div>
+    <ul id="fl-notes" class="muted" style="margin:6px 0 0 18px;padding:0;font-size:12px"></ul>
+
+    <div id="fl-result" style="display:none;margin-top:12px">
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <b>Preview</b>
+        <button class="mini" id="fl-v-dark" onclick="flipVariant('dark')">dark</button>
+        <button class="mini" id="fl-v-light" onclick="flipVariant('light')">light</button>
+        <span class="muted" id="fl-contrast" style="font-size:12px"></span>
+      </div>
+      <div id="fl-preview" style="margin-top:8px"></div>
+
+      <div style="display:flex;gap:8px;align-items:center;margin-top:14px;flex-wrap:wrap">
+        <b>Colours</b> <span class="muted" id="fl-count" style="font-size:12px"></span>
+        <input id="fl-filter" placeholder="filter — text, background, brand…" oninput="flipRenderTokens()" style="max-width:240px;margin-left:auto">
+        <button class="mini" onclick="flipResetEdits()">reset edits</button>
+      </div>
+      <div id="fl-tokens" style="margin-top:6px;max-height:360px;overflow:auto;border:1px solid var(--line);border-radius:8px"></div>
+
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+        <button class="primary" onclick="flipDownload()">Export file</button>
+        <button class="ghost" onclick="flipCopy()">Copy</button>
+        <button class="ghost" onclick="saveFlipped()" title="keep it in the Library (and the bot's /themes)">Save to library</button>
+        <button class="mini" onclick="$('fl-out').style.display = $('fl-out').style.display === 'none' ? 'block' : 'none'">show code</button>
+      </div>
+      <pre id="fl-out" style="display:none;margin-top:8px;max-height:300px;overflow:auto;background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:8px;padding:10px;font-size:11px"></pre>
+    </div>
+  </div>
+</section>
+
+<!-- ================================================================ LIBRARY -->
+<section id="library">
+  <div class="card">
+    <b>Library</b>
+    <p class="muted" style="margin:4px 0 10px">The themes you keep. The Telegram bot's <code>/themes</code> lists them. The file is
+      <code>themes.json</code> in the data folder, in the same shape as the Madame Haze bot's, so you can copy it between the two.</p>
+    <div id="lib" class="lib"><span class="muted">loading…</span></div>
+  </div>
+  <div class="card">
+    <b>Add from a link</b>
+    <p class="muted" style="margin:4px 0 10px">A raw <code>.theme.css</code>, a <code>-Revenge.json</code> or a ComfyUI palette. The colours are read from the file.</p>
+    <div class="row" style="align-items:end">
+      <div style="flex:3 1 300px"><label>Link</label><input id="li-url" placeholder="https://raw.githubusercontent.com/…/Aetheris.theme.css"></div>
+      <div><label>Name <span class="muted">(optional)</span></label><input id="li-name" placeholder="from the file"></div>
+      <div><label>Variants <span class="muted">(optional)</span></label><input id="li-variants" placeholder="base, BG, Deep"></div>
+      <div style="flex:0 0 auto"><button class="primary" onclick="libAdd()">Add</button></div>
+    </div>
+    <div class="muted" id="li-msg" style="margin-top:8px"></div>
+  </div>
+</section>
+
+<!-- ================================================================ TELEGRAM (optional) -->
+<section id="settings">
+  <div class="card">
+    <b>Updates</b>
+    <div id="upd" class="muted" style="margin-top:6px">—</div>
+    <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="ghost" onclick="loadUpdates(true)">Check now</button></div>
+    <details class="help"><summary>How updating works</summary><div class="hb">
+      <ul>
+        <li><b>Desktop app</b>: download the new installer from the release (AppImage / .exe / .dmg) and run it. Your library and settings live in your user folder and are kept.</li>
+        <li><b>From the repo</b>: <code>git pull</code>, then restart <code>node bin/serve.mjs</code>. Your files are in <code>data/</code>, which git never touches.</li>
+      </ul></div></details>
+  </div>
+  <div class="card">
+    <b>This app</b>
+    <div id="about" class="muted" style="margin-top:6px">—</div>
+  </div>
+  <div class="card">
+    <b>Telegram bot</b> <span class="muted">— optional</span>
+    <p class="muted" style="margin:4px 0 10px">Give the flipper its own bot and anyone you allow can convert themes in Telegram:
+      <code>/flip &lt;link&gt; json</code>, or send a <code>.css</code> / <code>.json</code> file. <code>/themes</code> lists your library.
+      You don't need this if you already run Madame Haze — she has the same <code>/flip</code>.</p>
+    <div id="bot-status" class="muted" style="margin-bottom:12px">—</div>
+    <div class="row" style="align-items:end">
+      <div style="flex:3 1 300px"><label>Bot token <span class="muted">— from @BotFather; leave empty and save to switch the bot off</span></label>
+        <input id="st-token" type="password" autocomplete="off" placeholder="123456789:AA…"></div>
+      <div style="flex:0 0 auto"><button class="primary" onclick="saveToken()">Save token</button></div>
+    </div>
+    <div class="row" style="align-items:end;margin-top:12px">
+      <div style="flex:3 1 300px"><label>Allowed chats <span class="muted">— chat ids, comma-separated. Empty = anyone who finds the bot.</span></label>
+        <input id="st-chats" placeholder="123456789, -1001234567890"></div>
+      <div style="flex:0 0 auto"><button class="ghost" onclick="saveChats()">Save chats</button></div>
+    </div>
+    <details class="help"><summary>Set it up in 3 steps</summary><div class="hb">
+      <ol>
+        <li>In Telegram, open <b>@BotFather</b>, send <code>/newbot</code>, pick a name. Copy the token it gives you.</li>
+        <li>Paste it above and press <b>Save token</b>. The status line turns green with the bot's @name within a few seconds.</li>
+        <li>Send your bot <code>/start</code>. To keep it private, put your own chat id in <b>Allowed chats</b> (send <code>/start</code> to <b>@userinfobot</b> to see yours).</li>
+      </ol>
+      <p>The token is saved in <code>config.json</code> in the data folder (only your user can read it) and is never shown in full again.
+        <code>THEMEFLIP_BOT_TOKEN</code> and <code>THEMEFLIP_ALLOWED_CHATS</code> in the environment take priority over this panel.
+        Links sent in chat are never fetched from your local network.</p>
+    </div></details>
+  </div>
+</section>
+
+</main>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+function escHtml(v){ return String(v == null ? '' : v).replace(/[&<>"]/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c])); }
+let _toastT = null;
+function toast(msg, kind){ const t = $('toast'); t.textContent = msg; t.className = 'show' + (kind === 'bad' ? ' bad' : ''); clearTimeout(_toastT); _toastT = setTimeout(() => { t.className = ''; }, 3200); }
+let TOKEN = ''; try { TOKEN = localStorage.getItem('tf_token') || ''; } catch (e) { /* private window */ }
+async function api(path, opts = {}){
+  const headers = Object.assign({ 'content-type': 'application/json' }, opts.headers || {});
+  if (TOKEN) headers['x-themeflip-token'] = TOKEN;
+  const res = await fetch(path, Object.assign({}, opts, { headers }));
+  if (res.status === 401) {
+    const t = prompt('Dashboard token (THEMEFLIP_TOKEN)');
+    if (t) { TOKEN = t; try { localStorage.setItem('tf_token', t); } catch (e) {} return api(path, opts); }
+    throw new Error('token required');
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+  return data;
+}
+
+// ---------------------------------------------------------------- tabs
+function selectTab(tab){
+  document.querySelectorAll('nav button').forEach((x) => x.classList.toggle('active', x.dataset.tab === tab));
+  document.querySelectorAll('main section').forEach((s) => s.classList.toggle('active', s.id === tab));
+  try { history.replaceState(null, '', '#' + tab); } catch (e) {}
+  if (tab === 'library') loadLibrary();
+  if (tab === 'settings') { loadSettings(); loadUpdates(false); }
+}
+document.querySelectorAll('nav button').forEach((b) => { b.onclick = () => selectTab(b.dataset.tab); });
+
+// ---------------------------------------------------------------- status
+async function loadStatus(){
+  try {
+    const s = await api('/api/status');
+    $('ver').textContent = 'v' + s.version + ' · engine ' + s.engine;
+    $('data-dir').textContent = s.themes + ' theme(s)';
+    $('about').innerHTML = 'Theme flipper <b>' + escHtml(s.version) + '</b> · converter engine <b>' + escHtml(s.engine) + '</b> (the same file as Madame Haze\'s <code>lib/theme-flip.mjs</code>)<br>Data folder: <code>' + escHtml(s.data) + '</code> — <code>themes.json</code> (library), <code>config.json</code> (settings).';
+    paintBot(s.bot);
+  } catch (e) { $('ver').textContent = e.message; }
+}
+function paintBot(b){
+  const p = $('bot-pill');
+  p.classList.toggle('on', !!b.running);
+  p.textContent = b.running ? ('Telegram @' + b.username) : b.configured ? 'Telegram: starting…' : 'Telegram off';
+  const s = $('bot-status');
+  if (!s) return;
+  s.innerHTML = !b.configured ? 'No bot set up. The flipper works fine without one.'
+    : b.running ? '<span class="ok">● running</span> as <b>@' + escHtml(b.username) + '</b> · token ' + escHtml(b.token) + ' (' + escHtml(b.from) + ') · ' + b.handled + ' flipped'
+      + ' · ' + (b.allowedChats.length ? 'allowed: ' + escHtml(b.allowedChats.join(', ')) + (b.allowedFromEnv ? ' (from env)' : '') : '<span class="warn">open to anyone</span>')
+    : '<span class="warn">● not running</span> · token ' + escHtml(b.token) + (b.error ? ' · ' + escHtml(b.error) : ' · connecting…');
+}
+loadStatus(); setInterval(loadStatus, 8000);
+
+// ---------------------------------------------------------------- flip (shared with the Madame Haze dashboard)
+let FLIPPED = null;
+let FLIP_EDITS = {};
+let FLIP_VARIANT = 'dark';
+let _flipTimer = null;
+function flipPick(){ $('fl-file').click(); }
+function flipSoon(){ clearTimeout(_flipTimer); _flipTimer = setTimeout(() => { if (($('fl-src').value || '').trim()) flipTheme(); }, 500); }
+async function flipLoadFile(input){
+  const f = input.files && input.files[0];
+  if (f) await loadFileObj(f);
+}
+async function loadFileObj(f){
+  $('fl-src').value = await f.text();
+  $('fl-src').dataset.filename = f.name;
+  FLIP_EDITS = {};
+  $('fl-msg').textContent = f.name + ' — ' + f.size + ' bytes';
+  flipTheme();
+}
+// drop a file anywhere on the source box
+$('fl-src').addEventListener('dragover', (e) => { e.preventDefault(); });
+$('fl-src').addEventListener('drop', (e) => { e.preventDefault(); const f = e.dataTransfer.files && e.dataTransfer.files[0]; if (f) loadFileObj(f); });
+
+async function flipLoadUrl(){
+  const u = ($('fl-url').value || '').trim();
+  if (!u) return toast('paste a link first', 'bad');
+  try {
+    const r = await api('/api/fetch', { method: 'POST', body: JSON.stringify({ url: u }) });
+    $('fl-src').value = r.text;
+    $('fl-src').dataset.filename = r.name;
+    FLIP_EDITS = {};
+    $('fl-msg').textContent = r.name + ' loaded';
+    flipTheme();
+  } catch (e) { toast(e.message, 'bad'); }
+}
+async function flipTheme(){
+  const text = $('fl-src').value;
+  if (!text.trim()) return;
+  try {
+    const r = await api('/api/flip', { method: 'POST', body: JSON.stringify({
+      text, target: $('fl-target').value, name: ($('fl-name').value || '').trim() || undefined,
+      filename: $('fl-src').dataset.filename || '', fill: $('fl-fill').checked, overrides: FLIP_EDITS,
+    }) });
+    FLIPPED = r;
+    const rep = r.report;
+    $('fl-result').style.display = 'block';
+    $('fl-out').textContent = r.value;
+    $('fl-msg').innerHTML = '<b>' + escHtml(rep.name || 'theme') + '</b> · ' + escHtml(r.from) + ' → ' + escHtml(r.target) + ' · '
+      + rep.semantic + ' Discord colours · ' + rep.raw + ' palette · ' + rep.custom + ' custom' + (rep.light ? ' · dark + light' : '')
+      + (rep.derived ? ' · ' + rep.derived + ' derived' : '');
+    $('fl-notes').innerHTML = (r.notes || []).map((n) => '<li>' + escHtml(n) + '</li>').join('');
+    $('tf-ver').textContent = 'engine v' + r.version;
+    if (!rep.light && FLIP_VARIANT === 'light') FLIP_VARIANT = 'dark';
+    $('fl-v-light').disabled = !rep.light;
+    flipRenderPreview();
+    flipRenderTokens();
+  } catch (e) { $('fl-msg').textContent = e.message; $('fl-result').style.display = 'none'; }
+}
+function flipVariant(v){ FLIP_VARIANT = v; flipRenderPreview(); flipRenderTokens(); }
+function flipColour(key){
+  const t = FLIPPED && FLIPPED.report.tokens.find((x) => x.key === key);
+  if (!t) return null;
+  return FLIP_VARIANT === 'light' ? (t.light || t.dark) : (t.dark || t.light);
+}
+// A small Discord window drawn with the theme's own tokens, so a conversion is judged by eye.
+function flipRenderPreview(){
+  if (!FLIPPED) return;
+  const c = (k, fb) => flipColour(k) || fb;
+  const bg = c('BACKGROUND_PRIMARY', FLIPPED.report.flat.background);
+  const sec = c('BACKGROUND_SECONDARY', bg), ter = c('BACKGROUND_TERTIARY', sec), flo = c('BACKGROUND_FLOATING', ter);
+  const text = c('TEXT_NORMAL', FLIP_VARIANT === 'light' ? '#2e3338' : '#dcddde');
+  const muted = c('TEXT_MUTED', text), head = c('HEADER_PRIMARY', text), link = c('TEXT_LINK', FLIPPED.report.flat.accent);
+  const brand = (FLIPPED.report.tokens.find((t) => t.key === 'BRAND_500' || t.key === 'BRAND_EXPERIMENT') || {}).dark || FLIPPED.report.flat.accent;
+  const input = c('CHANNELTEXTAREA_BACKGROUND', ter), hover = c('BACKGROUND_MODIFIER_HOVER', 'transparent');
+  const chan = c('CHANNELS_DEFAULT', muted), inter = c('INTERACTIVE_NORMAL', muted);
+  const mentionBg = c('MENTION_BACKGROUND', brand + '30');
+  const bgImg = FLIPPED.report.background && FLIPPED.report.background.url
+    ? 'background:linear-gradient(' + bg + 'cc,' + bg + 'cc),url(\'' + escHtml(FLIPPED.report.background.url) + '\') center/cover,' + bg + ';'
+    : 'background:' + bg + ';';
+  $('fl-preview').innerHTML =
+    '<div style="display:flex;height:250px;border-radius:10px;overflow:hidden;border:1px solid var(--line);font:13px/1.4 system-ui,sans-serif">'
+    + '<div style="width:52px;background:' + ter + ';display:flex;flex-direction:column;align-items:center;gap:8px;padding-top:10px">'
+    + '<div style="width:34px;height:34px;border-radius:12px;background:' + brand + '"></div>'
+    + '<div style="width:34px;height:34px;border-radius:50%;background:' + flo + '"></div>'
+    + '<div style="width:34px;height:34px;border-radius:50%;background:' + flo + '"></div></div>'
+    + '<div style="width:150px;background:' + sec + ';padding:10px 8px;color:' + chan + '">'
+    + '<div style="color:' + head + ';font-weight:700;margin-bottom:10px">ChillZone</div>'
+    + '<div style="color:' + inter + ';font-size:11px;letter-spacing:.04em;margin-bottom:4px">TEXT CHANNELS</div>'
+    + '<div style="padding:3px 6px;border-radius:4px;background:' + hover + ';color:' + head + '"># general</div>'
+    + '<div style="padding:3px 6px"># drops</div><div style="padding:3px 6px"># themes</div></div>'
+    + '<div style="flex:1;display:flex;flex-direction:column;' + bgImg + 'color:' + text + '">'
+    + '<div style="padding:9px 12px;border-bottom:1px solid ' + ter + ';color:' + head + ';font-weight:600"># general</div>'
+    + '<div style="flex:1;padding:10px 12px;display:flex;flex-direction:column;gap:9px;overflow:hidden">'
+    + '<div><span style="color:' + head + ';font-weight:600">Miss Delta</span> <span style="color:' + muted + ';font-size:11px">Today at 19:21</span>'
+    + '<div>New drop: <a style="color:' + link + '">GV Flower Δ-9</a> is back in stock.</div></div>'
+    + '<div style="background:' + mentionBg + ';border-left:2px solid ' + brand + ';padding:2px 8px;border-radius:3px">'
+    + '<span style="color:' + head + ';font-weight:600">Gee</span> <span style="color:' + muted + ';font-size:11px">19:22</span>'
+    + '<div><span style="color:' + brand + ';font-weight:600">@Miss Delta</span> show me the themes</div></div></div>'
+    + '<div style="margin:0 12px 12px;padding:9px 12px;border-radius:8px;background:' + input + ';color:' + muted + '">Message #general</div>'
+    + '</div></div>';
+  const cr = (FLIPPED.report.contrast || []).filter((x) => x.variant === FLIP_VARIANT);
+  $('fl-contrast').innerHTML = cr.map((x) => '<span style="color:' + (x.ok ? 'var(--muted)' : 'var(--amber)') + '">'
+    + escHtml(x.pair.split(' on ')[0].toLowerCase().replace(/_/g, ' ')) + ' ' + x.ratio + ':1' + (x.ok ? '' : ' ⚠') + '</span>').join(' · ');
+  $('fl-v-dark').classList.toggle('primary', FLIP_VARIANT === 'dark');
+  $('fl-v-light').classList.toggle('primary', FLIP_VARIANT === 'light');
+}
+// Every colour, editable. Changing a swatch re-converts with that colour.
+function flipRenderTokens(){
+  if (!FLIPPED) return;
+  const q = ($('fl-filter').value || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+  const list = FLIPPED.report.tokens.filter((t) => !q || t.key.toLowerCase().includes(q));
+  const edits = Object.keys(FLIP_EDITS).length;
+  $('fl-count').textContent = FLIPPED.report.tokens.length + ' total' + (edits ? ' · ' + edits + ' edited' : '');
+  const badge = (o) => o === 'theme' ? '' : '<span class="pill" style="font-size:10px;padding:1px 6px;margin-left:4px">' + escHtml(o) + '</span>';
+  const sw = (t, v) => {
+    const val = t[v];
+    if (!val && !(v === 'light' && FLIPPED.report.light && t.kind === 'semantic')) return '<td></td>';
+    const hex = (val || t.dark || '#000000').slice(0, 7);
+    const alpha = val && val.length === 9 ? ' <span class="muted">' + Math.round(parseInt(val.slice(7), 16) / 2.55) + '%</span>' : '';
+    return '<td style="white-space:nowrap"><input type="color" value="' + hex + '" style="width:30px;height:22px;padding:0;border:0;vertical-align:middle"'
+      + ' onchange="flipEdit(\'' + escHtml(t.key) + '\',\'' + v + '\',this.value)"> <code style="font-size:11px">' + escHtml(val || '—') + '</code>' + alpha + '</td>';
+  };
+  $('fl-tokens').innerHTML = '<table style="width:100%;border-collapse:collapse;font-size:12px">'
+    + '<tr class="muted" style="text-align:left"><th style="padding:4px 8px">token</th><th>dark</th>' + (FLIPPED.report.light ? '<th>light</th>' : '') + '</tr>'
+    + list.map((t) => '<tr style="border-top:1px solid var(--line)"><td style="padding:4px 8px"><code style="font-size:11px">'
+      + escHtml(FLIPPED.target === 'revenge' && t.kind !== 'custom' ? t.key : t.css) + '</code>' + badge(t.origin)
+      + (t.kind === 'custom' ? badge('css only') : t.kind === 'raw' ? badge('palette') : '') + '</td>'
+      + sw(t, 'dark') + (FLIPPED.report.light ? sw(t, 'light') : '') + '</tr>').join('')
+    + '</table>' + (list.length ? '' : '<div class="muted" style="padding:8px">nothing matches</div>');
+}
+function flipEdit(key, variant, value){ FLIP_EDITS[key] = Object.assign({}, FLIP_EDITS[key] || {}, { [variant]: value }); flipTheme(); }
+function flipResetEdits(){ FLIP_EDITS = {}; flipTheme(); }
+function flipCopy(){
+  if (!FLIPPED) return toast('convert something first', 'bad');
+  navigator.clipboard.writeText(FLIPPED.value).then(() => toast('copied'), () => toast('copy failed — use show code', 'bad'));
+}
+function flipFileName(){
+  const base = ((($('fl-name').value || '').trim()) || FLIPPED.name || 'theme').replace(/[^\w.-]+/g, '-').replace(/^-|-$/g, '') || 'theme';
+  return FLIPPED.target === 'css' ? base + '.theme.css' : FLIPPED.target === 'revenge' ? base + '-Revenge.json' : FLIPPED.target === 'comfy' ? base + '-ComfyUI.json' : base + '.json';
+}
+function flipDownload(){
+  if (!FLIPPED) return toast('convert something first', 'bad');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([FLIPPED.value], { type: FLIPPED.target === 'css' ? 'text/css' : 'application/json' }));
+  a.download = flipFileName(); document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+async function saveFlipped(){
+  if (!FLIPPED) return toast('convert something first', 'bad');
+  try {
+    // the converted file goes in, so edited colours are what the library keeps
+    const r = await api('/api/themes', { method: 'POST', body: JSON.stringify({ text: FLIPPED.value, filename: flipFileName(), name: (($('fl-name').value || '').trim()) || FLIPPED.name || undefined }) });
+    toast(r.theme.name + ' saved to the library');
+  } catch (e) { toast(e.message, 'bad'); }
+}
+
+// ---------------------------------------------------------------- library
+async function loadLibrary(){
+  try {
+    const { themes } = await api('/api/themes');
+    $('lib').innerHTML = themes.length ? themes.map((t) =>
+      '<div class="tcard"><div class="sw"><div style="flex:3;background:' + escHtml(t.background) + '"></div><div style="flex:1;background:' + escHtml(t.accent) + '"></div></div>'
+      + '<div class="body"><b>' + escHtml(t.name) + '</b>' + (t.variants ? ' <span class="muted">· ' + escHtml(t.variants) + '</span>' : '')
+      + ' <span class="pill" style="font-size:10px">' + escHtml(t.source) + '</span>'
+      + (t.description ? '<div class="muted" style="margin-top:4px">' + escHtml(t.description) + '</div>' : '')
+      + '<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">'
+      + ((t.css || t.revenge || t.url) ? '<button class="mini" onclick="libOpen(\'' + escHtml(t.id) + '\')">open in flipper</button>' : '')
+      + (t.css ? '<a class="mini" style="text-decoration:none" href="' + escHtml(t.css) + '" target="_blank" rel="noopener">desktop</a>' : '')
+      + (t.revenge ? '<a class="mini" style="text-decoration:none" href="' + escHtml(t.revenge) + '" target="_blank" rel="noopener">mobile</a>' : '')
+      + '<button class="mini" onclick="libRemove(\'' + escHtml(t.id) + '\')" title="remove">×</button></div></div></div>').join('')
+      : '<span class="muted">Nothing saved yet. Flip a theme and press <b>Save to library</b>, or add one from a link below.</span>';
+    window.__lib = themes;
+  } catch (e) { $('lib').textContent = e.message; }
+}
+async function libAdd(){
+  const url = ($('li-url').value || '').trim();
+  if (!url) return toast('paste a link', 'bad');
+  $('li-msg').textContent = 'reading…';
+  try {
+    const r = await api('/api/themes', { method: 'POST', body: JSON.stringify({ url, name: ($('li-name').value || '').trim() || undefined, variants: ($('li-variants').value || '').trim() || undefined }) });
+    $('li-msg').textContent = 'added ' + r.theme.name + ' (' + r.theme.source + ')';
+    $('li-url').value = ''; $('li-name').value = ''; $('li-variants').value = '';
+    loadLibrary();
+  } catch (e) { $('li-msg').textContent = e.message; }
+}
+async function libRemove(id){
+  if (!confirm('Remove this theme from the library?')) return;
+  try { await api('/api/themes/' + encodeURIComponent(id), { method: 'DELETE' }); loadLibrary(); } catch (e) { toast(e.message, 'bad'); }
+}
+function libOpen(id){
+  const t = (window.__lib || []).find((x) => x.id === id);
+  if (!t) return;
+  $('fl-url').value = t.css || t.revenge || t.url;
+  selectTab('flip');
+  flipLoadUrl();
+}
+
+// ---------------------------------------------------------------- updates
+async function loadUpdates(force, quiet){
+  try {
+    const u = await api('/api/updates' + (force ? '?force=1' : ''));
+    const box = $('upd');
+    if (u.error) { if (box) box.innerHTML = 'You have <b>' + escHtml(u.current) + '</b>. ' + escHtml(u.error) + '.'; return; }
+    if (u.available) {
+      const pill = $('ver'); pill.textContent += ' · update ' + u.latest; pill.classList.add('on');
+      if (box) box.innerHTML = '<span class="ok">● <b>' + escHtml(u.latest) + '</b> is out</span> (you have ' + escHtml(u.current) + ') · <a href="' + escHtml(u.url) + '" target="_blank" rel="noopener">release page</a>'
+        + (u.assets.length ? '<div style="margin-top:6px">' + u.assets.map((a) => '<a class="mini" style="text-decoration:none;margin-right:6px" href="' + escHtml(a.url) + '">' + escHtml(a.name) + '</a>').join('') + '</div>' : '')
+        + (u.notes ? '<pre style="white-space:pre-wrap;font-size:12px;margin-top:8px">' + escHtml(u.notes) + '</pre>' : '');
+      if (quiet) toast('Theme flipper ' + u.latest + ' is available — see Settings');
+    } else if (box) box.innerHTML = '<span class="ok">● up to date</span> — ' + escHtml(u.current) + ' is the latest release.';
+  } catch (e) { if ($('upd')) $('upd').textContent = e.message; }
+}
+
+// ---------------------------------------------------------------- settings
+async function loadSettings(){
+  try {
+    const s = await api('/api/settings');
+    paintBot(s.bot);
+    $('st-token').placeholder = s.tokenFromEnv ? 'set by THEMEFLIP_BOT_TOKEN — edit the environment instead' : (s.bot.token || '123456789:AA…');
+    $('st-token').disabled = s.tokenFromEnv;
+    if (document.activeElement !== $('st-chats')) $('st-chats').value = (s.bot.allowedChats || []).join(', ');
+    $('st-chats').disabled = s.bot.allowedFromEnv;
+  } catch (e) { $('bot-status').textContent = e.message; }
+}
+async function saveToken(){
+  const t = ($('st-token').value || '').trim();
+  try {
+    const r = await api('/api/settings', { method: 'POST', body: JSON.stringify({ botToken: t }) });
+    $('st-token').value = '';
+    paintBot(r.bot);
+    toast(t ? 'token saved — the bot connects in a few seconds' : 'bot switched off');
+    setTimeout(loadSettings, 4000);
+  } catch (e) { toast(e.message, 'bad'); }
+}
+async function saveChats(){
+  try { const r = await api('/api/settings', { method: 'POST', body: JSON.stringify({ allowedChats: $('st-chats').value }) }); paintBot(r.bot); toast('allowed chats saved'); }
+  catch (e) { toast(e.message, 'bad'); }
+}
+
+const initial = (location.hash || '').slice(1);
+if (['flip', 'library', 'settings'].includes(initial)) selectTab(initial);
+loadUpdates(false, true);
+</script>
+</body>
+</html>

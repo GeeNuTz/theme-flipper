@@ -1,229 +1,195 @@
 #!/usr/bin/env node
-// Theme flipper — local dashboard.
+// Theme flipper — dashboard, library and (optional) Telegram bot in one process.
 //
-//   node bin/serve.mjs            http://127.0.0.1:8790
+//   node bin/serve.mjs                         http://127.0.0.1:8790
 //   THEMEFLIP_PORT=9000 node bin/serve.mjs
+//   THEMEFLIP_HOST=0.0.0.0 THEMEFLIP_TOKEN=secret node bin/serve.mjs    reachable on the LAN
+//   THEMEFLIP_BOT_TOKEN=123:abc node bin/serve.mjs                      also answer /flip in Telegram
 //
-// Paste or drop a theme, pick a target format, copy the result. One file, no build step, no deps.
+// The converter is src/formats.mjs — the same file the Madame Haze bot ships as lib/theme-flip.mjs.
+// The page is bin/page.html. No build step, no dependencies.
 import http from 'node:http';
-import { convert, detect } from '../src/formats.mjs';
+import { readFileSync, realpathSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { convert, detect, THEME_FLIP_VERSION } from '../src/formats.mjs';
 import { fetchText } from '../src/fetch.mjs';
+import * as Library from '../src/library.mjs';
+import { DATA, VERSION, saveConfig, botToken, allowedChats, mask } from '../src/store.mjs';
+import { startBot } from '../src/telegram.mjs';
 
+const HERE = dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.THEMEFLIP_PORT) || 8790;
 const HOST = process.env.THEMEFLIP_HOST || '127.0.0.1';
+const TOKEN = process.env.THEMEFLIP_TOKEN || '';
+const PAGE = readFileSync(join(HERE, 'page.html'), 'utf8');
 
 const json = (res, code, body) => { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(body)); };
 const body = (req) => new Promise((resolve) => { let b = ''; req.on('data', (c) => { b += c; if (b.length > 4e6) req.destroy(); }); req.on('end', () => { try { resolve(JSON.parse(b || '{}')); } catch { resolve({}); } }); });
 
-const server = http.createServer(async (req, res) => {
-  const url = new URL(req.url, 'http://localhost');
+// ---------------------------------------------------------------- request guard (same as the bot and SiteSentry)
+// Without it any web page open in the browser could POST here, and with THEMEFLIP_HOST=0.0.0.0
+// /api/fetch would be an open proxy into the LAN.
+function isPrivateHost(hostHeader) {
+  const h = String(hostHeader || '').toLowerCase().replace(/:\d+$/, '').replace(/^\[|\]$/g, '');
+  if (!h) return false;
+  if (h === 'localhost' || h === '::1' || /^127\./.test(h)) return true;
+  if (/^10\./.test(h) || /^192\.168\./.test(h) || /^172\.(1[6-9]|2\d|3[01])\./.test(h) || /^169\.254\./.test(h)) return true;
+  if (/^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(h)) return true;
+  if (/^f[cd][0-9a-f]{2}:/.test(h) || /^fe80:/.test(h)) return true;
+  return /\.local$|\.ts\.net$|\.lan$|\.home$/.test(h);
+}
+export function guard(req) {
+  const hostHeader = String(req.headers.host || '');
+  const hostOnly = hostHeader.toLowerCase().replace(/:\d+$/, '');
+  const extra = String(process.env.THEMEFLIP_ALLOWED_HOSTS || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
+  if (!isPrivateHost(hostHeader) && !extra.includes(hostOnly)) return [403, `unknown host "${hostOnly}" (add it to THEMEFLIP_ALLOWED_HOSTS if this is yours)`];
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    const origin = req.headers.origin;
+    if (origin) { let oh = ''; try { oh = new URL(origin).host.toLowerCase(); } catch { /* junk */ } if (oh !== hostHeader.toLowerCase()) return [403, 'cross-site request refused']; }
+    if (req.headers['sec-fetch-site'] === 'cross-site') return [403, 'cross-site request refused'];
+    if (!/^application\/json\b/i.test(String(req.headers['content-type'] || ''))) return [415, 'send JSON (content-type: application/json)'];
+  }
+  return null;
+}
 
+let BOT = null;
+
+// Releases are tagged vX.Y.Z on GitHub (THEMEFLIP_REPO, default GeeNuTz/theme-flipper). Checked at most
+// once an hour; a private repo or no network just says "could not check", it never blocks anything.
+const REPO = process.env.THEMEFLIP_REPO || 'GeeNuTz/theme-flipper';
+let updateCache = { at: 0, value: null };
+const newer = (a, b) => { const p = (v) => String(v).replace(/^v/, '').split('.').map((x) => parseInt(x, 10) || 0); const [x, y] = [p(a), p(b)]; for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
+async function checkUpdates(force = false) {
+  if (!force && updateCache.value && Date.now() - updateCache.at < 3600e3) return updateCache.value;
+  let value;
+  try {
+    const r = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { 'user-agent': 'theme-flipper', accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(10000) });
+    if (r.status === 404) value = { current: VERSION, repo: REPO, error: 'no public release found (the repo may be private, or nothing is released yet)' };
+    else if (!r.ok) value = { current: VERSION, repo: REPO, error: `GitHub answered ${r.status}` };
+    else {
+      const j = await r.json();
+      const latest = String(j.tag_name || '').replace(/^v/, '');
+      value = {
+        current: VERSION, latest, repo: REPO, available: newer(latest, VERSION), url: j.html_url, published: j.published_at,
+        notes: String(j.body || '').slice(0, 1500),
+        assets: (j.assets || []).map((a) => ({ name: a.name, url: a.browser_download_url, size: a.size })),
+      };
+    }
+  } catch (e) { value = { current: VERSION, repo: REPO, error: `could not reach GitHub (${e.message})` }; }
+  updateCache = { at: Date.now(), value };
+  return value;
+}
+const botState = () => {
+  const { token, from } = botToken();
+  const s = BOT ? BOT.state : {};
+  return { configured: !!token, from, token: mask(token), username: s.username || null, running: !!s.running, error: s.error || null,
+    handled: s.handled || 0, allowedChats: allowedChats(), allowedFromEnv: !!process.env.THEMEFLIP_ALLOWED_CHATS };
+};
+
+export const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://localhost');
+  const blocked = guard(req);
+  if (blocked) return json(res, blocked[0], { error: blocked[1] });
   if (url.pathname === '/' && req.method === 'GET') {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
     return res.end(PAGE);
   }
+  if (!url.pathname.startsWith('/api/')) return json(res, 404, { error: 'not found' });
+  if (TOKEN && req.headers['x-themeflip-token'] !== TOKEN) return json(res, 401, { error: 'token required' });
 
-  if (url.pathname === '/api/convert' && req.method === 'POST') {
-    const b = await body(req);
-    const text = String(b.text || '');
-    if (!text.trim()) return json(res, 400, { error: 'paste a theme first' });
-    const target = String(b.target || 'css');
-    if (!['css', 'revenge'].includes(target)) return json(res, 400, { error: 'target must be css or revenge' });
-    try {
-      const out = convert(text, { filename: String(b.filename || ''), target, name: String(b.name || 'theme') });
-      return json(res, 200, {
-        from: out.from,
-        target: out.target,
-        notes: out.notes || [],
-        value: typeof out.value === 'string' ? out.value : JSON.stringify(out.value, null, 2) + '\n',
+  try {
+    if (url.pathname === '/api/status' && req.method === 'GET') {
+      return json(res, 200, { version: VERSION, engine: THEME_FLIP_VERSION, data: DATA, themes: Library.list().length, bot: botState() });
+    }
+
+    // the converter — same request and answer as the bot's /api/flip, so the page code is shared
+    if (url.pathname === '/api/flip' && req.method === 'POST') {
+      const b = await body(req);
+      const text = String(b.text || '');
+      if (!text.trim()) return json(res, 400, { error: 'paste a theme first' });
+      const want = String(b.target || 'css').toLowerCase();
+      const target = want === 'json' ? 'revenge' : want;
+      if (!['css', 'revenge', 'comfy', 'flat'].includes(target)) return json(res, 400, { error: 'target must be css, json, comfy or flat' });
+      const out = convert(text, {
+        filename: String(b.filename || ''), target, name: String(b.name || 'theme'),
+        fill: b.fill === true, overrides: b.overrides && typeof b.overrides === 'object' ? b.overrides : null,
       });
-    } catch (e) { return json(res, 400, { error: String(e.message || e) }); }
+      const f = out.report.flat;
+      return json(res, 200, {
+        from: out.from, target: out.target,
+        value: typeof out.value === 'string' ? out.value : JSON.stringify(out.value, null, 2) + '\n',
+        name: out.report.name, accent: f.accent, background: f.background, text: f.text, description: out.report.description || '',
+        notes: out.notes || [], report: out.report, version: THEME_FLIP_VERSION,
+      });
+    }
+    // 1.0 clients and scripts posted here
+    if (url.pathname === '/api/convert' && req.method === 'POST') {
+      const b = await body(req);
+      const out = convert(String(b.text || ''), { filename: String(b.filename || ''), target: b.target === 'json' ? 'revenge' : String(b.target || 'css'), name: String(b.name || 'theme') });
+      return json(res, 200, { from: out.from, target: out.target, notes: out.notes || [], value: typeof out.value === 'string' ? out.value : JSON.stringify(out.value, null, 2) + '\n' });
+    }
+
+    if (url.pathname === '/api/fetch' && req.method === 'POST') {
+      const b = await body(req);
+      // the dashboard is yours: a theme on your own LAN is fine here (never from Telegram)
+      const got = await fetchText(String(b.url || ''), { allowPrivate: true });
+      return json(res, 200, { text: got.text, name: got.name });
+    }
+
+    if (url.pathname === '/api/detect' && req.method === 'POST') {
+      const b = await body(req);
+      return json(res, 200, { format: detect(String(b.text || ''), String(b.filename || '')) });
+    }
+
+    // ---------------- library (what /themes answers with)
+    if (url.pathname === '/api/themes' && req.method === 'GET') return json(res, 200, { themes: Library.list() });
+    if (url.pathname === '/api/themes' && req.method === 'POST') {
+      const b = await body(req);
+      const entry = b.url
+        ? await Library.addFromUrl(String(b.url), { name: b.name, variants: b.variants, allowPrivate: true })
+        : Library.addFromText(String(b.text || ''), { name: b.name, variants: b.variants, filename: b.filename });
+      return json(res, 200, { ok: true, theme: entry, themes: Library.list() });
+    }
+    const tm = url.pathname.match(/^\/api\/themes\/([a-z0-9-]+)$/);
+    if (tm && req.method === 'DELETE') return json(res, 200, { ok: true, themes: Library.remove(tm[1]) });
+    if (tm && req.method === 'PATCH') { const b = await body(req); return json(res, 200, { ok: true, theme: Library.update(tm[1], b), themes: Library.list() }); }
+
+    // ---------------- updates: is there a newer release on GitHub?
+    if (url.pathname === '/api/updates' && req.method === 'GET') return json(res, 200, await checkUpdates(url.searchParams.get('force') === '1'));
+
+    // ---------------- settings: the optional Telegram bot
+    if (url.pathname === '/api/settings' && req.method === 'GET') return json(res, 200, { bot: botState(), tokenFromEnv: !!process.env.THEMEFLIP_BOT_TOKEN });
+    if (url.pathname === '/api/settings' && req.method === 'POST') {
+      const b = await body(req);
+      const patch = {};
+      if (typeof b.botToken === 'string') {
+        const t = b.botToken.trim();
+        if (t && !/^\d{5,}:[A-Za-z0-9_-]{30,}$/.test(t)) return json(res, 400, { error: 'that does not look like a bot token (123456:ABC…) — get one from @BotFather' });
+        patch.botToken = t;
+      }
+      if (b.allowedChats !== undefined) {
+        const list = (Array.isArray(b.allowedChats) ? b.allowedChats : String(b.allowedChats).split(/[\s,]+/)).map((x) => String(x).trim()).filter(Boolean);
+        if (list.some((x) => !/^-?\d{3,20}$/.test(x))) return json(res, 400, { error: 'chat ids are numbers, like 123456789 or -1001234567890' });
+        patch.allowedChats = list;
+      }
+      saveConfig(patch);
+      return json(res, 200, { ok: true, bot: botState() });
+    }
+
+    return json(res, 404, { error: 'not found' });
+  } catch (e) {
+    return json(res, 400, { error: String(e.message || e) });
   }
-
-  if (url.pathname === '/api/fetch' && req.method === 'POST') {
-    const b = await body(req);
-    const target = String(b.url || '').trim();
-    if (!/^https?:\/\//i.test(target)) return json(res, 400, { error: 'url must start with http:// or https://' });
-    try {
-      // Same guard as the bot: no loopback/LAN addresses, redirects re-checked, 3 MB cap.
-      const text = await fetchText(target, { agent: 'theme-flipper/1.0' });
-      return json(res, 200, { text, name: target.split('/').pop().split('?')[0] });
-    } catch (e) { return json(res, 400, { error: String(e.message || e) }); }
-  }
-
-  if (url.pathname === '/api/detect' && req.method === 'POST') {
-    const b = await body(req);
-    try { return json(res, 200, { format: detect(String(b.text || ''), String(b.filename || '')) }); }
-    catch (e) { return json(res, 400, { error: String(e.message || e) }); }
-  }
-
-  return json(res, 404, { error: 'not found' });
 });
 
-const PAGE = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Theme flipper</title>
-<style>
-:root{--bg:#0b0f19;--panel:#141a26;--line:#232c3d;--text:#e6ebf5;--muted:#8b93b0;--brand:#7289da}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 system-ui,sans-serif}
-header{padding:14px 18px;border-bottom:1px solid var(--line);background:var(--panel);display:flex;gap:12px;align-items:center}
-h1{font-size:16px;margin:0}main{padding:18px;max-width:1100px;margin:0 auto}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px}
-textarea{width:100%;min-height:220px;background:#0d1421;border:1px solid var(--line);color:var(--text);
-  border-radius:10px;padding:10px;font:12px/1.5 ui-monospace,monospace;resize:vertical}
-.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
-button{background:var(--brand);color:#0b0f19;border:0;border-radius:8px;padding:8px 12px;font-weight:600;cursor:pointer}
-button.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
-select{background:#0d1421;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px}
-.muted{color:var(--muted);font-size:12px}.note{color:#e0a44a;font-size:12px;margin-top:6px}
-.cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:820px){.cols{grid-template-columns:1fr}}
-</style></head><body>
-<header><h1>🎛 Theme flipper</h1>
-  <span class="muted" title="the formats this page understands">CSS · JSON</span>
-
-  <span class="muted" id="detected" style="margin-left:auto" title="what the pasted text was recognised as"></span>
-</header>
-<main>
-  <div class="card">
-    <div class="cols">
-      <div>
-        <label class="muted" title="paste a .theme.css or a Revenge manifest">Source</label>
-        <textarea id="src" title="paste here, or drop a file onto this box" placeholder="paste CSS or a Revenge manifest, or drop a file here"></textarea>
-      </div>
-      <div>
-        <label class="muted" title="the format you want out">Result</label>
-        <textarea id="out" readonly title="converted output — press Copy to put it on the clipboard"></textarea>
-      </div>
-    </div>
-    <div class="row">
-      <div class="row" style="margin-top:10px">
-        <input id="url" placeholder="https://…/Aetheris.theme.css or …/Aetheris-Revenge.json" style="flex:1" title="paste a link to a theme file and load it">
-        <button class="ghost" onclick="loadUrl()" title="download that link into the source box">Load from URL</button>
-      </div>
-      <select id="target" title="the file you want out: CSS, or JSON (Revenge, for mobile)">
-        <option value="css">→ CSS</option>
-        <option value="revenge">→ JSON</option>
-      </select>
-      <button onclick="flip()" title="convert the source into the selected format">Flip</button>
-      <button class="ghost" onclick="pickFile()" title="open a .css or .json theme from disk">Open file…</button>
-      <button class="ghost" onclick="copyOut()" title="copy the result to the clipboard">Copy</button>
-      <button class="ghost" onclick="downloadOut()" title="save the converted file">Save result</button>
-      <button class="ghost" onclick="downloadSrc()" title="save the file you loaded, unchanged">Save source</button>
-      <button class="ghost" onclick="clearAll()" title="empty both boxes and forget the saved draft">Clear</button>
-      <input type="file" id="file" accept=".css,.json,text/css,application/json" style="display:none" onchange="loadFile(this)">
-      <span class="muted" id="msg"></span>
-    </div>
-    <div id="notes"></div>
-  </div>
-  <div class="card muted">
-    Two formats, both ways: a Discord/Spicetify <code>.theme.css</code> and a Revenge spec-2 manifest. A Revenge source
-    keeps every semantic colour it has; a CSS source can only offer the variables it defines.
-  </div>
-</main>
-<script>
-const $ = (id) => document.getElementById(id);
-const setMsg = (t, bad) => { $('msg').textContent = t || ''; $('msg').style.color = bad ? '#e0a44a' : '#8b93b0'; };
-
-async function post(path, payload) {
-  const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
-  const j = await r.json();
-  if (!r.ok) throw new Error(j.error || r.status);
-  return j;
+// Started directly (not imported by a test): listen, and run the bot if one is configured.
+const isMain = (() => { try { return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url)); } catch { return false; } })();
+if (isMain) {
+  server.listen(PORT, HOST, () => {
+    console.log(`Theme flipper ${VERSION} (engine ${THEME_FLIP_VERSION}): http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT}/`);
+    console.log(`data: ${DATA}`);
+    if (HOST !== '127.0.0.1' && HOST !== 'localhost' && !TOKEN) console.log('warning: reachable from other devices without THEMEFLIP_TOKEN');
+  });
+  if (process.env.THEMEFLIP_NO_BOT !== '1') BOT = startBot();
 }
-
-async function flip() {
-  const text = $('src').value;
-  if (!text.trim()) return setMsg('paste a theme first', true);
-  try {
-    const j = await post('/api/convert', { text, target: $('target').value });
-    $('out').value = j.value;
-    $('notes').innerHTML = (j.notes || []).map((n) => '<div class="note">' + n + '</div>').join('');
-    setMsg(j.from + ' → ' + j.target);
-  } catch (e) { setMsg(e.message, true); }
-}
-
-function copyOut() {
-  $('out').select(); document.execCommand('copy'); setMsg('copied');
-}
-
-function downloadOut() {
-  const v = $('out').value; if (!v) return setMsg('nothing to save', true);
-  const t = $('target').value;
-  const ext = t === 'css' ? 'css' : t === 'revenge' ? 'revenge.json' : t === 'comfy' ? 'comfy.json' : 'json';
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([v], { type: 'text/plain' }));
-  a.download = 'theme.' + ext; a.click(); URL.revokeObjectURL(a.href);
-}
-
-function pickFile() { $('file').click(); }
-
-async function loadFile(input) {
-  const f = input.files && input.files[0];
-  if (!f) return;
-  $('src').value = await f.text();
-  $('src').dispatchEvent(new Event('input'));
-  setMsg(f.name + ' — ' + f.size + ' bytes');
-}
-
-async function loadUrl() {
-  const u = ($('url') || {}).value || '';
-  if (!u.trim()) return setMsg('paste a link first', true);
-  setMsg('fetching…');
-  try {
-    const j = await post('/api/fetch', { url: u.trim() });
-    $('src').value = j.text;
-    $('src').dispatchEvent(new Event('input'));
-    setMsg(j.name + ' loaded');
-  } catch (e) { setMsg(e.message, true); }
-}
-
-function downloadSrc() {
-  const v = $('src').value; if (!v) return setMsg('nothing loaded', true);
-  const looksJson = /^\s*[{[]/.test(v);
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([v], { type: 'text/plain' }));
-  a.download = looksJson ? 'source.json' : 'source.css'; a.click(); URL.revokeObjectURL(a.href);
-}
-
-function clearAll() {
-  $('src').value = ''; $('out').value = ''; $('notes').innerHTML = ''; setMsg('');
-  try { localStorage.removeItem('tf_draft'); localStorage.removeItem('tf_target'); } catch {}
-}
-
-// A converter you close and reopen should still hold your work.
-function saveDraft() {
-  try {
-    localStorage.setItem('tf_draft', $('src').value);
-    localStorage.setItem('tf_target', $('target').value);
-  } catch {}
-}
-
-(function restore() {
-  try {
-    const d = localStorage.getItem('tf_draft');
-    const t = localStorage.getItem('tf_target');
-    if (d) $('src').value = d;
-    if (t) $('target').value = t;
-  } catch {}
-})();
-
-$('src').addEventListener('input', async () => {
-  saveDraft();
-  const text = $('src').value;
-  if (!text.trim()) return ($('detected').textContent = '');
-  try { const j = await post('/api/detect', { text }); $('detected').textContent = 'detected: ' + j.format; } catch {}
-});
-
-$('target').addEventListener('change', saveDraft);
-$('src').addEventListener('dragover', (e) => e.preventDefault());
-$('src').addEventListener('drop', async (e) => {
-  e.preventDefault();
-  const f = e.dataTransfer.files[0]; if (!f) return;
-  $('src').value = await f.text();
-  $('src').dispatchEvent(new Event('input'));
-  setMsg(f.name + ' loaded');
-});
-</script></body></html>`;
-
-server.listen(PORT, HOST, () => {
-  console.log(`Theme flipper: http://${HOST}:${PORT}`);
-});

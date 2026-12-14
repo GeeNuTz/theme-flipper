@@ -1,16 +1,21 @@
 {
   "name": "theme-flipper-desktop",
-  "version": "0.7.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
-  "description": "Theme flipper as a desktop app: the same converter in a window",
+  "description": "Theme flipper as a desktop app: the same dashboard, library and optional Telegram bot in a window",
   "main": "main.mjs",
   "scripts": { "start": "electron .", "dist": "electron-builder --publish never" },
   "devDependencies": { "electron": "^33.0.0", "electron-builder": "^25.0.0" },
   "build": {
     "appId": "com.geenutz.themeflipper",
     "productName": "ThemeFlipper",
-    "files": ["main.mjs", "../bin/**/*", "../src/**/*"],
+    "files": ["main.mjs"],
+    "extraResources": [
+      { "from": "../bin", "to": "app-src/bin" },
+      { "from": "../src", "to": "app-src/src" },
+      { "from": "../package.json", "to": "app-src/package.json" }
+    ],
     "extraMetadata": { "main": "main.mjs" },
     "linux": { "target": ["AppImage"], "category": "Utility" },
     "win": { "target": [{ "target": "nsis", "arch": ["x64"] }, { "target": "portable", "arch": ["x64"] }] },

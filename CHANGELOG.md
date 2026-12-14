@@ -2,12 +2,45 @@
 
 ## [1.1.0] - 2026-12-14
 
-### 🚀 Parity with the bot's `/flip`, and a fetcher that refuses the LAN
+### 🚀 A standalone app: the bot's flipper, a library, settings, updates, and an optional Telegram bot
 
-- `src/formats.mjs` stays byte-identical to the bot's `bot/lib/theme-flip.mjs`
-- **`/api/fetch` now uses `src/fetch.mjs`** (shared with the bot): loopback and private LAN addresses are refused,
-  every redirect is checked again, and the body stops at 3 MB — a pasted link can no longer make the app read its
-  own router or another device on the network
+- **The dashboard is the Madame Haze flipper.** The 1.0 page still only offered CSS ⇄ JSON, with no preview,
+  though the engine underneath could do far more. It now has:
+  - all four targets: desktop CSS, Revenge JSON, ComfyUI and flat
+  - "fill missing colours"
+  - a Discord window drawn with the theme's own colours, in dark and light
+  - an editable swatch for every token, where changing a colour re-converts with it
+  - contrast warnings, export with the right file name, and drag-and-drop
+- **Library:** themes you keep (`data/themes.json`, the same shape as the bot's), added from the flipper or from
+  a link, with "open in flipper".
+- **Settings:**
+  - **Updates:** checks GitHub Releases, shows notes and downloads, and a header badge when a new version is
+    out.
+  - **This app:** version and data folder.
+  - **Telegram bot:** optional; see below.
+- **Optional Telegram bot** (`src/telegram.mjs`, no dependencies):
+  - `/flip <link> [css|json|comfy|flat] [fill]`, a sent `.css` or `.json` file, a reply to a file, and
+    `/themes`.
+  - Allowed chats, and the token saved mode 600 and shown masked.
+  - Links from chats are never fetched from the local network, re-checked on every redirect, with a 3 MB cap.
+  - Off unless a token is set.
+- **Request guard** on the dashboard (host allow-list, origin check, JSON-only writes) and an optional
+  `THEMEFLIP_TOKEN`, as in the bot and SiteSentry. 1.0 accepted cross-site posts.
+- **Command line:** `--to css|json|comfy|flat`, `--fill`, `--name`, `--report`, and links as input. 1.0 only
+  knew css and json.
+- **Desktop app:**
+  - Data lives in your user folder, so the library and token survive updates.
+  - It uses a free port when 8790 is taken, and waits for the server instead of a fixed 800 ms.
+  - Only one instance runs, so there is never a second bot.
+  - The packaged build includes `bin/` and `src/` (`extraResources`). In 1.0, `"files": ["../bin/**"]` wasn't
+    packaged.
+  - `desktop/package.json` now has the app's version; it said 0.7.0.
+- **Tests:** 15, up from 8. New ones cover the dashboard API, guard, library, settings validation, the bot's
+  parsing and the network rule.
+- **Removed** the `v0.1.0` … `v0.7.1` folders. They held only a VERSION file each; the history is in this
+  changelog and the git tags.
+- **README** rewritten: the old one described the 0.5 CSS ⇄ JSON tool and `test/roundtrip.mjs`, which no longer
+  exists. **CREDITS** updated.
 
 ## [1.0.0] - 2026-12-13
 
